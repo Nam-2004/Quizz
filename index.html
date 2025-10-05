@@ -615,7 +615,7 @@
                     "a. Khi một thuộc tính mang ít giá trị có nghĩa đối với một thực thể.",
                     "b. Khi giá trị của thuộc tính bị che dấu.",
                     "c. Khi không có thông tin, hoặc không biết được sự tồn tại của giá trị.",
-                    "d. Khi giá trị thuộc tính được tạo tự động trong cơ sở dữ liệu."
+                    "d. Khen giá trị thuộc tính được tạo tự động trong cơ sở dữ liệu."
                 ],
                 answer: "c",
                 explanation: "Thuộc tính sử dụng giá trị rỗng khi không có thông tin, hoặc không biết được sự tồn tại của giá trị.",
@@ -1234,4 +1234,410 @@
             },
             {
                 id: 60,
-                content: "Cho bài toán sau: Công ty TNHH MTV xổ số kiến thiết thủ đô có các đại lý xổ số trải rộng trên địa bàn thành phố. Công
+                content: "Cho bài toán sau: Công ty TNHH MTV xổ số kiến thiết thủ đô có các đại lý xổ số trải rộng trên địa bàn thành phố. Công ty kinh doanh nhiều loại hình xổ số: truyền thống, lô tô, cào và bóc. Khách hàng mua vé số và được tham gia dự thưởng theo nghị định của chính phủ về kinh doanh xổ số. Vé số in phải có đủ số lượng theo từng loại ký hiệu vé và phù hợp với cơ cấu giải thưởng đã thông báo phát hành. Cơ sở in vé số phải có tên trong danh sách các đơn vị in đã đăng ký với cơ quan thuế. Hãy chọn phương án chỉ ra mối quan hệ chuyên biệt hóa và tổng quát hóa trong bài toán trên?",
+                options: [
+                    "a. Khách hàng có chuyên biệt hóa là Khách hàng trúng thưởng.",
+                    "b. Công ty có chuyên biệt hóa là Đại lý.",
+                    "c. Vé số là tổng quát hóa của xs_truyền thống, xs_lô tô, xs_cào, xs_bóc.",
+                    "d. Công ty là tổng quát hóa của Công ty xổ số, Công ty in."
+                ],
+                answer: "a",
+                explanation: "Khách hàng có chuyên biệt hóa là Khách hàng trúng thưởng.",
+                difficulty: "hard"
+            }
+        ];
+
+        // Biến toàn cục
+        let currentMode = 'study'; // 'study' hoặc 'test'
+        let currentFilter = 'all'; // 'all', 'easy', 'hard'
+        let currentQuestionIndex = 0;
+        let userAnswers = {};
+        let testSubmitted = false;
+        let markedQuestions = new Set();
+        let filteredQuestions = [...questions];
+
+        // Khởi tạo trang web
+        document.addEventListener('DOMContentLoaded', function() {
+            renderQuestion();
+            renderQuestionList();
+            updateStats();
+            setupEventListeners();
+        });
+
+        // Hiển thị câu hỏi hiện tại
+        function renderQuestion() {
+            const container = document.getElementById('questionContainer');
+            const question = filteredQuestions[currentQuestionIndex];
+            
+            if (!question) return;
+            
+            const difficultyClass = question.difficulty === 'easy' ? 'easy' : 'hard';
+            const difficultyText = question.difficulty === 'easy' ? 'Trung bình' : 'Khó';
+            
+            container.innerHTML = `
+                <div class="question-header">
+                    <div class="question-number">Câu ${question.id}</div>
+                    <div class="difficulty ${difficultyClass}">${difficultyText}</div>
+                </div>
+                <div class="question-content">${question.content}</div>
+                <div class="options">
+                    ${question.options.map((option, index) => {
+                        const optionLetter = String.fromCharCode(97 + index);
+                        let optionClass = 'option';
+                        
+                        if (userAnswers[question.id] === optionLetter) {
+                            optionClass += ' selected';
+                        }
+                        
+                        if (testSubmitted && currentMode === 'test') {
+                            if (optionLetter === question.answer) {
+                                optionClass += ' correct';
+                            } else if (optionLetter === userAnswers[question.id] && userAnswers[question.id] !== question.answer) {
+                                optionClass += ' incorrect';
+                            }
+                        }
+                        
+                        return `
+                            <div class="${optionClass}" data-option="${optionLetter}">
+                                ${option}
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+                <div class="answer-section" id="answerSection">
+                    <p><strong>Đáp án:</strong> <span class="answer">${question.answer}</span></p>
+                    <div class="explanation">${question.explanation}</div>
+                </div>
+            `;
+            
+            // Thêm sự kiện cho các tùy chọn
+            document.querySelectorAll('.option').forEach(option => {
+                option.addEventListener('click', handleOptionClick);
+            });
+            
+            // Cập nhật tiến trình
+            updateProgress();
+            
+            // Cập nhật trạng thái nút điều hướng
+            updateNavigationButtons();
+            
+            // Hiển thị/ẩn đáp án dựa trên chế độ
+            updateAnswerVisibility();
+        }
+
+        // Hiển thị danh sách câu hỏi
+        function renderQuestionList() {
+            const container = document.getElementById('questionList');
+            
+            container.innerHTML = '';
+            
+            filteredQuestions.forEach((question, index) => {
+                const item = document.createElement('div');
+                item.className = 'question-list-item';
+                item.textContent = question.id;
+                
+                if (index === currentQuestionIndex) {
+                    item.classList.add('current');
+                }
+                
+                if (userAnswers[question.id]) {
+                    item.classList.add('answered');
+                } else if (markedQuestions.has(question.id)) {
+                    item.classList.add('skipped');
+                }
+                
+                item.addEventListener('click', () => {
+                    currentQuestionIndex = index;
+                    renderQuestion();
+                    renderQuestionList();
+                    updateStats();
+                });
+                
+                container.appendChild(item);
+            });
+        }
+
+        // Thiết lập sự kiện
+        function setupEventListeners() {
+            // Chuyển đổi chế độ
+            document.getElementById('studyMode').addEventListener('click', function() {
+                setMode('study');
+            });
+            
+            document.getElementById('testMode').addEventListener('click', function() {
+                setMode('test');
+            });
+            
+            // Bộ lọc
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    currentFilter = this.dataset.filter;
+                    currentQuestionIndex = 0;
+                    filterQuestions();
+                    renderQuestion();
+                    renderQuestionList();
+                    updateStats();
+                });
+            });
+            
+            // Điều hướng
+            document.getElementById('prevQuestion').addEventListener('click', goToPreviousQuestion);
+            document.getElementById('nextQuestion').addEventListener('click', goToNextQuestion);
+            document.getElementById('markQuestion').addEventListener('click', markCurrentQuestion);
+            
+            // Kiểm soát bài kiểm tra
+            document.getElementById('submitTest').addEventListener('click', submitTest);
+            document.getElementById('resetTest').addEventListener('click', resetTest);
+            document.getElementById('shuffleQuestions').addEventListener('click', shuffleQuestions);
+            document.getElementById('reviewTest').addEventListener('click', reviewTest);
+            document.getElementById('newTest').addEventListener('click', newTest);
+        }
+
+        // Xử lý khi nhấp vào tùy chọn
+        function handleOptionClick(event) {
+            const question = filteredQuestions[currentQuestionIndex];
+            const selectedOption = event.target.dataset.option;
+            
+            if (currentMode === 'study') {
+                // Trong chế độ ôn tập, hiển thị đáp án
+                document.getElementById('answerSection').classList.add('show');
+            } else if (currentMode === 'test' && !testSubmitted) {
+                // Trong chế độ kiểm tra, chọn câu trả lời
+                // Xóa lựa chọn trước đó
+                document.querySelectorAll('.option').forEach(opt => {
+                    opt.classList.remove('selected');
+                });
+                
+                // Đánh dấu lựa chọn mới
+                event.target.classList.add('selected');
+                
+                // Lưu câu trả lời của người dùng
+                userAnswers[question.id] = selectedOption;
+                
+                // Cập nhật thống kê
+                updateStats();
+                
+                // Cập nhật danh sách câu hỏi
+                renderQuestionList();
+            }
+        }
+
+        // Chuyển đến câu hỏi trước
+        function goToPreviousQuestion() {
+            if (currentQuestionIndex > 0) {
+                currentQuestionIndex--;
+                renderQuestion();
+                renderQuestionList();
+                updateStats();
+            }
+        }
+
+        // Chuyển đến câu hỏi tiếp theo
+        function goToNextQuestion() {
+            if (currentQuestionIndex < filteredQuestions.length - 1) {
+                currentQuestionIndex++;
+                renderQuestion();
+                renderQuestionList();
+                updateStats();
+            }
+        }
+
+        // Đánh dấu câu hỏi hiện tại
+        function markCurrentQuestion() {
+            const question = filteredQuestions[currentQuestionIndex];
+            if (markedQuestions.has(question.id)) {
+                markedQuestions.delete(question.id);
+            } else {
+                markedQuestions.add(question.id);
+            }
+            renderQuestionList();
+        }
+
+        // Lọc câu hỏi
+        function filterQuestions() {
+            if (currentFilter === 'all') {
+                filteredQuestions = [...questions];
+            } else {
+                filteredQuestions = questions.filter(question => question.difficulty === currentFilter);
+            }
+        }
+
+        // Xáo trộn câu hỏi
+        function shuffleQuestions() {
+            for (let i = filteredQuestions.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [filteredQuestions[i], filteredQuestions[j]] = [filteredQuestions[j], filteredQuestions[i]];
+            }
+            currentQuestionIndex = 0;
+            renderQuestion();
+            renderQuestionList();
+        }
+
+        // Đặt chế độ (ôn tập hoặc kiểm tra)
+        function setMode(mode) {
+            currentMode = mode;
+            testSubmitted = false;
+            
+            // Cập nhật nút chế độ
+            document.getElementById('studyMode').classList.toggle('btn-active', mode === 'study');
+            document.getElementById('studyMode').classList.toggle('btn-primary', mode === 'study');
+            document.getElementById('studyMode').classList.toggle('btn-secondary', mode !== 'study');
+            
+            document.getElementById('testMode').classList.toggle('btn-active', mode === 'test');
+            document.getElementById('testMode').classList.toggle('btn-primary', mode === 'test');
+            document.getElementById('testMode').classList.toggle('btn-secondary', mode !== 'test');
+            
+            // Hiển thị/ẩn điều khiển kiểm tra
+            document.getElementById('testControls').style.display = mode === 'test' ? 'flex' : 'none';
+            
+            // Ẩn kết quả kiểm tra
+            document.getElementById('testResults').classList.remove('show');
+            
+            // Đặt lại câu trả lời nếu chuyển từ chế độ kiểm tra sang ôn tập
+            if (mode === 'study') {
+                resetUserAnswers();
+            }
+            
+            // Cập nhật giao diện
+            updateAnswerVisibility();
+            renderQuestion();
+            renderQuestionList();
+            updateStats();
+        }
+
+        // Cập nhật khả năng hiển thị đáp án
+        function updateAnswerVisibility() {
+            const answerSection = document.getElementById('answerSection');
+            
+            if (currentMode === 'study') {
+                // Trong chế độ ôn tập, ẩn đáp án
+                if (answerSection) {
+                    answerSection.classList.remove('show');
+                }
+            } else if (currentMode === 'test' && testSubmitted) {
+                // Trong chế độ kiểm tra sau khi nộp bài, hiển thị đáp án
+                if (answerSection) {
+                    answerSection.classList.add('show');
+                }
+            }
+        }
+
+        // Cập nhật nút điều hướng
+        function updateNavigationButtons() {
+            document.getElementById('prevQuestion').disabled = currentQuestionIndex === 0;
+            document.getElementById('nextQuestion').disabled = currentQuestionIndex === filteredQuestions.length - 1;
+            
+            const question = filteredQuestions[currentQuestionIndex];
+            const isMarked = markedQuestions.has(question.id);
+            document.getElementById('markQuestion').textContent = isMarked ? 'Bỏ đánh dấu' : 'Đánh dấu';
+        }
+
+        // Cập nhật thống kê
+        function updateStats() {
+            const currentQuestion = filteredQuestions[currentQuestionIndex];
+            
+            // Cập nhật câu hỏi hiện tại
+            document.getElementById('currentQuestion').textContent = `${currentQuestionIndex + 1}/${filteredQuestions.length}`;
+            
+            // Đếm số câu đã trả lời và đúng
+            let answeredCount = 0;
+            let correctCount = 0;
+            
+            filteredQuestions.forEach(question => {
+                if (userAnswers[question.id]) {
+                    answeredCount++;
+                    if (userAnswers[question.id] === question.answer) {
+                        correctCount++;
+                    }
+                }
+            });
+            
+            document.getElementById('answeredCount').textContent = answeredCount;
+            document.getElementById('correctCount').textContent = correctCount;
+            
+            // Tính tỷ lệ đúng
+            const accuracyRate = answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
+            document.getElementById('accuracyRate').textContent = `${accuracyRate}%`;
+        }
+
+        // Cập nhật tiến trình
+        function updateProgress() {
+            const progress = ((currentQuestionIndex + 1) / filteredQuestions.length) * 100;
+            document.getElementById('progressBar').style.width = `${progress}%`;
+            document.getElementById('progressText').textContent = `${Math.round(progress)}%`;
+        }
+
+        // Đặt lại câu trả lời của người dùng
+        function resetUserAnswers() {
+            userAnswers = {};
+            markedQuestions.clear();
+        }
+
+        // Nộp bài kiểm tra
+        function submitTest() {
+            testSubmitted = true;
+            
+            // Tính điểm
+            let correctCount = 0;
+            let totalCount = filteredQuestions.length;
+            
+            filteredQuestions.forEach(question => {
+                if (userAnswers[question.id] === question.answer) {
+                    correctCount++;
+                }
+            });
+            
+            // Hiển thị kết quả
+            const scoreElement = document.getElementById('testScore');
+            const messageElement = document.getElementById('testMessage');
+            
+            scoreElement.textContent = `${correctCount}/${totalCount}`;
+            
+            if (correctCount === totalCount) {
+                messageElement.textContent = "Xuất sắc! Bạn đã trả lời đúng tất cả các câu hỏi!";
+            } else if (correctCount / totalCount >= 0.8) {
+                messageElement.textContent = "Rất tốt! Bạn đã nắm vững kiến thức!";
+            } else if (correctCount / totalCount >= 0.6) {
+                messageElement.textContent = "Khá tốt! Hãy ôn tập thêm một chút nữa!";
+            } else {
+                messageElement.textContent = "Cần cố gắng hơn! Hãy ôn tập kỹ hơn!";
+            }
+            
+            document.getElementById('testResults').classList.add('show');
+            
+            // Cập nhật giao diện
+            updateAnswerVisibility();
+            renderQuestion();
+        }
+
+        // Đặt lại bài kiểm tra
+        function resetTest() {
+            testSubmitted = false;
+            resetUserAnswers();
+            currentQuestionIndex = 0;
+            document.getElementById('testResults').classList.remove('show');
+            renderQuestion();
+            renderQuestionList();
+            updateStats();
+        }
+
+        // Xem lại bài kiểm tra
+        function reviewTest() {
+            document.getElementById('testResults').classList.remove('show');
+            currentQuestionIndex = 0;
+            renderQuestion();
+            renderQuestionList();
+            updateStats();
+        }
+
+        // Làm bài kiểm tra mới
+        function newTest() {
+            resetTest();
+            filterQuestions();
+            shuffleQuestions();
+        }
+    </script>
+</body>
+</html>
